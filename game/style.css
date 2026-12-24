@@ -1,0 +1,565 @@
+:root {
+  --ink: #fbf4e4;
+  --muted: #d8c8a8;
+  --slate: rgba(20, 26, 40, 0.82);
+  --brass: #e0b060;
+  --brass-dim: rgba(224, 176, 96, 0.42);
+  --teal: #38e0d0;
+  --saffron: #f29f38;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #182334;
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+#game-canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.panel {
+  background: var(--slate);
+  border: 1.5px solid var(--brass-dim);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(8, 12, 22, 0.36);
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Top-Left Objective Card */
+#objective-card {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 268px;
+  padding: 11px 14px;
+  border-radius: 12px;
+}
+
+.obj-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.brand-mark {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #0f1c2b;
+  background: var(--teal);
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+
+.obj-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.obj-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pips {
+  display: flex;
+  gap: 6px;
+}
+
+.pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--c, var(--brass));
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pip.active {
+  box-shadow: 0 0 8px var(--c, var(--saffron));
+  transform: scale(1.12);
+}
+
+.pip.done {
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.obj-dist {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* Top-Center Expedition Compass */
+#compass-bar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 390px;
+  height: 44px;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+#compass-marks {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.c-dir {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(251, 244, 228, 0.72);
+  letter-spacing: 0.06em;
+}
+
+.c-pin {
+  position: absolute;
+  bottom: 4px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.c-pin i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.c-pin.done i {
+  background: var(--teal);
+}
+
+.compass-needle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--saffron);
+}
+
+/* Top-Right Minimap */
+#minimap-wrap {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  padding: 5px;
+  border-radius: 16px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#minimap-canvas {
+  display: block;
+  width: 168px;
+  height: 168px;
+  border-radius: 12px;
+}
+
+.mini-label {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 26, 40, 0.88);
+  border: 1px solid var(--brass-dim);
+  color: var(--brass);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+/* Bottom-Left Telemetry */
+#telemetry-card {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  width: 228px;
+  padding: 9px 13px;
+  border-radius: 12px;
+}
+
+.tel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+#mode-label {
+  color: var(--brass);
+}
+
+.wind-chip {
+  background: rgba(56, 224, 208, 0.22);
+  color: var(--teal);
+  border: 1px solid var(--teal);
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 9px;
+}
+
+#speed-val {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.gauge-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+#gauge-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--saffron), var(--teal));
+  border-radius: 99px;
+  transition: width 0.08s linear;
+}
+
+/* Bottom-Center Controls Pill */
+#controls-pill {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 99px;
+  display: flex;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 3px;
+}
+
+/* Radiant Discovery / Triangulation Toast */
+#discovery-toast {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(16, 26, 44, 0.92), rgba(24, 52, 72, 0.94), rgba(16, 26, 44, 0.92));
+  border: 1.5px solid var(--teal);
+  border-radius: 12px;
+  padding: 10px 26px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(38, 224, 208, 0.26);
+}
+
+#toast-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #fff6d6;
+}
+
+#toast-sub {
+  font-size: 11.5px;
+  color: var(--teal);
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+/* Full Parchment World Map Atlas */
+#worldmap-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 16, 26, 0.78);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 26px;
+  z-index: 30;
+}
+
+.atlas-frame {
+  display: flex;
+  gap: 22px;
+  align-items: stretch;
+  background: #1a2132;
+  border: 2px solid var(--brass);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  max-width: 1100px;
+  width: 100%;
+  max-height: 92vh;
+}
+
+.atlas-canvas-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#worldmap-canvas {
+  width: min(640px, 60vh, 52vw);
+  height: min(640px, 60vh, 52vw);
+  border-radius: 12px;
+  border: 2px solid #8a6434;
+  cursor: crosshair;
+  box-shadow: inset 0 0 24px rgba(55, 34, 14, 0.35);
+}
+
+.atlas-sidebar {
+  width: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.atlas-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.atlas-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+}
+
+.atlas-header h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+#close-map-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--brass-dim);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.atlas-desc {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--muted);
+}
+
+.atlas-section-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--brass);
+  border-bottom: 1px solid rgba(224, 176, 96, 0.28);
+  padding-bottom: 4px;
+}
+
+#map-landmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ml-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+
+.ml-item.done {
+  border-color: rgba(56, 224, 208, 0.45);
+  background: rgba(56, 224, 208, 0.1);
+}
+
+.ml-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ml-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.ml-meta {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.ml-item.done .ml-meta {
+  color: var(--teal);
+}
+
+.atlas-stats {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(224, 176, 96, 0.28);
+  font-size: 12px;
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.lg-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* Title Overlay */
+#title-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 7vw;
+  background: linear-gradient(90deg, rgba(16, 22, 36, 0.72) 0%, rgba(16, 22, 36, 0.25) 55%, transparent 100%);
+  z-index: 40;
+}
+
+.title-card {
+  max-width: 440px;
+}
+
+.title-kicker {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--brass);
+  margin-bottom: 10px;
+}
+
+.title-card h1 {
+  font-family: var(--font-display);
+  font-size: 62px;
+  line-height: 0.96;
+  color: var(--ink);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  margin-bottom: 16px;
+}
+
+.title-card p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #efe2c8;
+  margin-bottom: 24px;
+}
+
+#play-btn {
+  background: linear-gradient(135deg, #f5a638, #d96c2a);
+  color: #161412;
+  border: 1.5px solid #ffd88a;
+  padding: 13px 28px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(242, 130, 38, 0.42);
+}
+
+#play-btn:hover {
+  filter: brightness(1.08);
+}

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duneway Meridian — Desert Cartographer &amp; Sand-Sailer Expedition</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud">
+    <div id="objective-card" class="panel">
+      <div class="obj-top">
+        <span class="brand-mark">DUNEWAY MERIDIAN</span>
+        <span id="progress-count" class="badge">0/5</span>
+      </div>
+      <div id="objective-title" class="obj-title">Triangulate: Twin Monolith Gate</div>
+      <div class="obj-row">
+        <div id="landmark-pips" class="pips"></div>
+        <span id="objective-dist" class="obj-dist">74m · DUNE</span>
+      </div>
+    </div>
+
+    <div id="compass-bar" class="panel">
+      <div id="compass-marks"></div>
+      <div class="compass-needle"></div>
+    </div>
+
+    <div id="minimap-wrap" class="panel" title="Click or press M for full World Map">
+      <canvas id="minimap-canvas" width="210" height="210"></canvas>
+      <div class="mini-label">ATLAS · M</div>
+    </div>
+
+    <div id="telemetry-card" class="panel">
+      <div class="tel-head">
+        <span id="mode-label">CARTOGRAPHER</span>
+        <span id="wind-tag" class="wind-chip hidden">TAILWIND</span>
+        <span id="speed-val">0 m/s</span>
+      </div>
+      <div class="gauge-track"><div id="gauge-fill"></div></div>
+    </div>
+
+    <div id="controls-pill" class="panel">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>E</kbd> Skimmer</span>
+      <span><kbd>Space</kbd> Jump / Surge</span>
+      <span><kbd>F</kbd> Beacon</span>
+      <span><kbd>M</kbd> Atlas</span>
+    </div>
+
+    <div id="discovery-toast" class="hidden">
+      <div id="toast-title">TRIANGULATED</div>
+      <div id="toast-sub">Meridian Beacon Linked</div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Parchment World Map Atlas -->
+  <div id="worldmap-modal" class="hidden">
+    <div class="atlas-frame">
+      <div class="atlas-canvas-wrap">
+        <canvas id="worldmap-canvas" width="640" height="640"></canvas>
+      </div>
+      <div class="atlas-sidebar">
+        <div class="atlas-header">
+          <div>
+            <div class="atlas-kicker">CARTOGRAPHER'S EXPEDITION ATLAS</div>
+            <h2>Duneway Basin</h2>
+          </div>
+          <button id="close-map-btn" type="button">CLOSE · M</button>
+        </div>
+        <p class="atlas-desc">Click anywhere on the parchment map to plot a custom bearing vector. Triangulate the 4 Meridian Obelisks to awaken the Mirage Astrolabe.</p>
+        <div class="atlas-section-label">EXPEDITION LANDMARKS</div>
+        <div id="map-landmark-list"></div>
+        <div class="atlas-stats">
+          <div id="map-cairn-stat">0 / 6 Wind Cairns Found</div>
+          <div class="legend-row">
+            <span><i class="lg-dot" style="background:#e8f4f7"></i>Salt Flats</span>
+            <span><i class="lg-dot" style="background:#26bdb4"></i>Oasis</span>
+            <span><i class="lg-dot" style="background:#c46a42"></i>Mesas</span>
+            <span><i class="lg-dot" style="background:#f29f38"></i>Route</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Title Screen (Auto-hidden in ?shot= captures) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">PAINTED CANYON &amp; SAND-SAILER EXPEDITION</div>
+      <h1>DUNEWAY<br/>MERIDIAN</h1>
+      <p>Cross golden dunes, white salt flats, and emerald oases on foot or by Tri-Sail Sand-Skimmer. Triangulate the 4 Meridian Obelisks to awaken the Mirage Astrolabe.</p>
+      <button id="play-btn" type="button">PLAY EXPEDITION</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
