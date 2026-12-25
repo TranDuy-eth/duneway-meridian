@@ -10,14 +10,62 @@ export function updateExpeditionHud(state) {
 }
 
 import * as THREE from 'three';
-import { buildDesertWorld, LANDMARKS, CAIRNS, getTerrainHeight, getBiomeAt } from './terrain.js';
+import { buildDesertWorld, LANDMARKS, CAIRNS, getTerrainHeight, getBiomeAt, sampleWindCorridor, updateDesertWorld } from './terrain.js';
 import { buildAllLandmarks, updateLandmarks } from './landmarks.js';
 import { createCharacter, updateCharacter } from './character.js';
 import { createSandSkimmer, updateSandSkimmer } from './vehicle.js';
 import { createCameraRig, updateCameraRig, setCameraShowcase } from './camera.js';
-import { createQuestState, updateQuestState, getActiveTarget } from './quests.js';
+import { createQuestState, updateQuestState, getActiveTarget, setShowcaseProgress } from './quests.js';
 import { createCartography, renderMinimap, renderWorldMap, mapCanvasToWorld } from './map.js';
 import { createDesertAudio, updateDesertAudio, playDiscoveryChime } from './audio.js';
+
+const SKY_PRESETS = [
+  {
+    name: 'Golden Hour',
+    bg: 0x6dbbe8,
+    fog: 0xebb98c,
+    fogDensity: 0.00125,
+    hemiSky: 0x9ed2ff,
+    hemiGround: 0xd99c62,
+    hemiInt: 1.12,
+    sunCol: 0xfff0d0,
+    sunInt: 2.35,
+    sunPos: [-110, 148, 86],
+    rimCol: 0x80dcff,
+    rimInt: 0.62,
+    exposure: 1.1,
+  },
+  {
+    name: 'High Noon',
+    bg: 0x5ab4eb,
+    fog: 0xdfebf2,
+    fogDensity: 0.00102,
+    hemiSky: 0xc2e6ff,
+    hemiGround: 0xd8b48a,
+    hemiInt: 1.24,
+    sunCol: 0xffffff,
+    sunInt: 2.45,
+    sunPos: [-28, 210, 42],
+    rimCol: 0x96e0ff,
+    rimInt: 0.54,
+    exposure: 1.06,
+  },
+  {
+    name: 'Sunset Dusk',
+    bg: 0x6b6fa8,
+    fog: 0xe6986d,
+    fogDensity: 0.00148,
+    hemiSky: 0x989ee0,
+    hemiGround: 0xd67c4c,
+    hemiInt: 1.02,
+    sunCol: 0xffb368,
+    sunInt: 2.15,
+    sunPos: [-168, 72, 92],
+    rimCol: 0x8ab8ff,
+    rimInt: 0.74,
+    exposure: 1.12,
+  },
+];
 
 let ctxRef = null;
 
@@ -32,21 +80,21 @@ function initGame() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = SKY_PRESETS[0].exposure;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x63b8ec);
-  scene.fog = new THREE.FogExp2(0xe6c39a, 0.00145);
+  scene.background = new THREE.Color(SKY_PRESETS[0].bg);
+  scene.fog = new THREE.FogExp2(SKY_PRESETS[0].fog, SKY_PRESETS[0].fogDensity);
 
   const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.5, 900);
 
   // Warm sunlit desert key light + crisp cobalt sky bounce hemisphere light
-  const hemi = new THREE.HemisphereLight(0x88ccff, 0xc77d48, 0.92);
+  const hemi = new THREE.HemisphereLight(SKY_PRESETS[0].hemiSky, SKY_PRESETS[0].hemiGround, SKY_PRESETS[0].hemiInt);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff0cc, 2.35);
-  sun.position.set(-110, 145, 78);
+  const sun = new THREE.DirectionalLight(SKY_PRESETS[0].sunCol, SKY_PRESETS[0].sunInt);
+  sun.position.set(...SKY_PRESETS[0].sunPos);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -190;
@@ -58,7 +106,7 @@ function initGame() {
   sun.shadow.bias = -0.0006;
   scene.add(sun);
 
-  const rim = new THREE.DirectionalLight(0x70d8ff, 0.45);
+  const rim = new THREE.DirectionalLight(SKY_PRESETS[0].rimCol, SKY_PRESETS[0].rimInt);
   rim.position.set(120, 48, -140);
   scene.add(rim);
 
@@ -73,6 +121,8 @@ function initGame() {
     document.getElementById('worldmap-canvas')
   );
 
+  let skyIdx = Number(params.get('sky') || 0) % SKY_PRESETS.length;
+  if (Number.isNaN(skyIdx) || skyIdx < 0) skyIdx = 0;
   let audio = null;
   let muted = false;
   let mapOpen = false;
@@ -80,6 +130,68 @@ function initGame() {
   let elapsed = 0;
   let lastT = performance.now();
   let triggerPulse = false;
+
+  const tgtBg = new THREE.Color(SKY_PRESETS[skyIdx].bg);
+  const tgtFog = new THREE.Color(SKY_PRESETS[skyIdx].fog);
+  const tgtHemiSky = new THREE.Color(SKY_PRESETS[skyIdx].hemiSky);
+  const tgtHemiGnd = new THREE.Color(SKY_PRESETS[skyIdx].hemiGround);
+  const tgtSunCol = new THREE.Color(SKY_PRESETS[skyIdx].sunCol);
+  const tgtRimCol = new THREE.Color(SKY_PRESETS[skyIdx].rimCol);
+  const tgtSunPos = new THREE.Vector3(...SKY_PRESETS[skyIdx].sunPos);
+
+  function applySkyInstant(idx) {
+    const p = SKY_PRESETS[idx];
+    scene.background.setHex(p.bg);
+    scene.fog.color.setHex(p.fog);
+    scene.fog.density = p.fogDensity;
+    hemi.color.setHex(p.hemiSky);
+    hemi.groundColor.setHex(p.hemiGround);
+    hemi.intensity = p.hemiInt;
+    sun.color.setHex(p.sunCol);
+    sun.intensity = p.sunInt;
+    sun.position.set(...p.sunPos);
+    rim.color.setHex(p.rimCol);
+    rim.intensity = p.rimInt;
+    renderer.toneMappingExposure = p.exposure;
+    tgtBg.setHex(p.bg);
+    tgtFog.setHex(p.fog);
+    tgtHemiSky.setHex(p.hemiSky);
+    tgtHemiGnd.setHex(p.hemiGround);
+    tgtSunCol.setHex(p.sunCol);
+    tgtRimCol.setHex(p.rimCol);
+    tgtSunPos.set(...p.sunPos);
+  }
+  applySkyInstant(skyIdx);
+
+  function smoothSky(dt) {
+    const p = SKY_PRESETS[skyIdx];
+    const k = Math.min(1, dt * 3.0);
+    scene.background.lerp(tgtBg, k);
+    scene.fog.color.lerp(tgtFog, k);
+    scene.fog.density += (p.fogDensity - scene.fog.density) * k;
+    hemi.color.lerp(tgtHemiSky, k);
+    hemi.groundColor.lerp(tgtHemiGnd, k);
+    hemi.intensity += (p.hemiInt - hemi.intensity) * k;
+    sun.color.lerp(tgtSunCol, k);
+    sun.intensity += (p.sunInt - sun.intensity) * k;
+    sun.position.lerp(tgtSunPos, k);
+    rim.color.lerp(tgtRimCol, k);
+    rim.intensity += (p.rimInt - rim.intensity) * k;
+    renderer.toneMappingExposure += (p.exposure - renderer.toneMappingExposure) * k;
+  }
+
+  function cycleSky() {
+    skyIdx = (skyIdx + 1) % SKY_PRESETS.length;
+    const p = SKY_PRESETS[skyIdx];
+    tgtBg.setHex(p.bg);
+    tgtFog.setHex(p.fog);
+    tgtHemiSky.setHex(p.hemiSky);
+    tgtHemiGnd.setHex(p.hemiGround);
+    tgtSunCol.setHex(p.sunCol);
+    tgtRimCol.setHex(p.rimCol);
+    tgtSunPos.set(...p.sunPos);
+    quests.toast = { title: `SKY · ${p.name.toUpperCase()}`, subtitle: 'Press T to cycle Golden Hour / High Noon / Sunset Dusk', timer: 2.2 };
+  }
 
   const input = {
     forward: false, back: false, left: false, right: false,
@@ -89,6 +201,7 @@ function initGame() {
   ctxRef = {
     renderer, scene, camera, world, landmarks, character, vehicle, camRig, quests, carto,
     input, shotMode, get time() { return elapsed; },
+    vehicleLock: null,
     setMapOpen(open) {
       mapOpen = open;
       const modal = document.getElementById('worldmap-modal');
@@ -161,6 +274,9 @@ function initGame() {
       if (e.code === 'KeyN') {
         muted = !muted;
       }
+      if (e.code === 'KeyT' && started) {
+        cycleSky();
+      }
     });
     window.addEventListener('keyup', (e) => {
       if (keyMap[e.code]) input[keyMap[e.code]] = false;
@@ -214,12 +330,17 @@ function initGame() {
     lastT = now;
     elapsed += dt;
 
-    world.update(dt, elapsed);
+    updateDesertWorld(world, elapsed);
     updateLandmarks(landmarks, elapsed, quests.triangulated);
+    smoothSky(dt);
+
+    const activePre = vehicle.occupied ? vehicle : character;
+    const wind = sampleWindCorridor(activePre.pos.x, activePre.pos.z);
 
     if (started && !mapOpen && !shotMode) {
-      updateCharacter(character, dt, input, camRig.yaw, { time: elapsed });
-      updateSandSkimmer(vehicle, dt, input, camRig.yaw, { time: elapsed });
+      const worldState = { time: elapsed, wind };
+      updateCharacter(character, dt, input, camRig.yaw, worldState);
+      updateSandSkimmer(vehicle, dt, input, camRig.yaw, worldState);
 
       const active = vehicle.occupied ? vehicle : character;
       const evts = updateQuestState(quests, active.pos.x, active.pos.z, triggerPulse);
@@ -228,31 +349,27 @@ function initGame() {
         playDiscoveryChime(audio, ev.type === 'triangulate');
       }
       updateCameraRig(camRig, dt, active, vehicle.occupied, input);
-      updateDesertAudio(audio, active.speed, vehicle.occupied, muted);
+      updateDesertAudio(audio, active.speed, vehicle.occupied, muted, vehicle.inTailwind);
     } else if (shotMode) {
-      // Gently animate sails, plumes, scarf & astrolabe in static showcase frames
-      const savedOccupied = vehicle.occupied;
+      // Gently animate sails, dual rooster-tail plumes, scarf & astrolabe in static showcase frames
       const zeroInput = { forward: false, back: false, left: false, right: false, sprint: false, jump: false, lookDX: 0, lookDY: 0 };
-      if (shotMode === 'vehicle') {
-        vehicle.setTransform(vehicle.pos.x, vehicle.pos.z, vehicle.yaw, 28);
+      if (shotMode === 'vehicle' && ctxRef.vehicleLock) {
+        const lk = ctxRef.vehicleLock;
+        const shotWind = wind.active ? wind : { active: true, strength: 1, dirX: -Math.sin(lk.yaw), dirZ: -Math.cos(lk.yaw), name: 'Saltwind Slipstream' };
+        const rushInput = { ...zeroInput, forward: true, sprint: true };
+        updateSandSkimmer(vehicle, 0.032, rushInput, camRig.yaw, { time: elapsed, wind: shotWind });
+        vehicle.setTransform(lk.x, lk.z, lk.yaw, lk.speed);
+        vehicle.inTailwind = true;
+        vehicle.inWindCorridor = true;
+        vehicle.surgeTimer = 1.0;
+        vehicle.hullPivot.rotation.z = lk.lean;
+        vehicle.wakeMat.opacity = 0.56;
+        vehicle.wakeMat.color.setHex(0xffd666);
       } else {
-        updateCharacter(character, 0.0001, zeroInput, camRig.yaw, { time: elapsed });
+        updateCharacter(character, 0.0001, zeroInput, camRig.yaw, { time: elapsed, wind });
+        updateSandSkimmer(vehicle, 0.0001, zeroInput, camRig.yaw, { time: elapsed, wind });
       }
-      vehicle.occupied = savedOccupied;
-      // Keep sail fluttering without drifting position
-      const sp = vehicle.mainSail.geometry.attributes.position;
-      const base = vehicle.sailBasePos;
-      const billow = shotMode === 'vehicle' ? 1.45 : 0.65;
-      for (let i = 0; i < sp.count; i++) {
-        const bx = base[i * 3];
-        const by = base[i * 3 + 1];
-        const bz = base[i * 3 + 2];
-        const u = Math.max(0, Math.min(1, (bx + 0.7) / 4.4));
-        const v = Math.max(0, Math.min(1, (by - 1.0) / 6.8));
-        sp.setXYZ(i, bx, by, bz - Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * (billow + Math.sin(elapsed * 3.5) * 0.1));
-      }
-      sp.needsUpdate = true;
-      vehicle.pennant.rotation.y = Math.PI * 0.5 + Math.sin(elapsed * 8) * 0.25;
+      vehicle.pennant.rotation.y = -Math.PI * 0.5 + Math.sin(elapsed * (shotMode === 'vehicle' ? 14 : 8)) * 0.25;
       camera.lookAt(camRig.showcase ? camRig.showcase.lookAt : new THREE.Vector3(0, 8, 54));
     }
 
@@ -274,71 +391,71 @@ function initGame() {
 
 function setupShot(mode) {
   const { character, vehicle, camRig, quests, setMapOpen } = ctxRef;
+  if (ctxRef.world.birds) for (const b of ctxRef.world.birds) b.group.visible = true;
   quests.triangulated.clear();
   quests.cairnsFound.clear();
   quests.routePin = null;
   quests.toast = null;
 
   if (mode === 'horizon') {
-    // COVER: Hero overlook ridge with Cartographer & grounded Tri-Sail Sand-Skimmer
-    // framing Twin Monolith Gate (active 0/5 task!), Solar Tower & Mirage Astrolabe!
+    // COVER: Hero overlook ridge with sculpted Cartographer & grounded dhow Sand-Skimmer
+    // framing Twin Monolith Gate -> Mirage Astrolabe with fluttering banners & wind streams.
     character.onFoot = true;
     character.root.visible = true;
     character.setTransform(-5.2, 129.0, -0.22);
     vehicle.occupied = false;
     vehicle.rider.visible = false;
-    vehicle.setTransform(4.8, 126.8, -0.58, 0);
-    vehicle.pos.y = getTerrainHeight(4.8, 126.8) + 0.35;
-    vehicle.hullPivot.rotation.set(0, 0, 0);
+    vehicle.setTransform(4.6, 128.8, -0.52, 0);
     const ry = getTerrainHeight(0, 138);
-    setCameraShowcase(camRig, [-0.5, ry + 7.4, 141.8], [0, 16.5, 22], 58);
+    setCameraShowcase(camRig, [-0.4, ry + 7.2, 142.8], [0, 16.0, 22], 58);
   } else if (mode === 'vehicle') {
-    // Sailing the Tri-Sail Sand-Skimmer across clean open white Mirage Salt Flats with FULL Solar Tower!
+    // Dynamic 3/4 rear-quarter chase shot on Mirage Salt Flats inside Saltwind Slipstream
+    // with unobstructed sunlit Salt-Flat Solar Tower on left-center & larger hero skimmer!
     character.onFoot = false;
     character.root.visible = false;
     vehicle.occupied = true;
     vehicle.rider.visible = true;
-    vehicle.setTransform(-54, 4, -0.78, 36);
+    const vx = -45, vz = -35, vyaw = 0.56, vspd = 36;
+    ctxRef.vehicleLock = { x: vx, z: vz, yaw: vyaw, speed: vspd, lean: -0.14 };
+    vehicle.setTransform(vx, vz, vyaw, vspd);
+    vehicle.inTailwind = true;
+    vehicle.inWindCorridor = true;
+    vehicle.surgeTimer = 1.0;
+    vehicle.boost = 92;
     vehicle.hullPivot.rotation.z = -0.14;
     vehicle.seedPlume();
-    quests.triangulated.add('gate');
-    quests.triangulated.add('oasis');
-    const vy = getTerrainHeight(-54, 4);
-    setCameraShowcase(camRig, [-34.0, vy + 8.8, 22.0], [-76, vy + 19.5, -26], 62);
+    setShowcaseProgress(quests, 2, 1);
+    const vy = getTerrainHeight(vx, vz);
+    setCameraShowcase(camRig, [-22.5, vy + 7.2, -19.0], [-65.5, vy + 14.6, -39.5], 68);
   } else if (mode === 'map') {
-    // Full parchment cartographic World Map with active quests & triangulation links
+    // Illuminated Field Atlas with 2/5 landmarks, 2/6 Wind Cairns, Tailwind ribbons & plotted WP
     character.onFoot = true;
     character.setTransform(-38, 12, -0.45);
     vehicle.occupied = false;
     vehicle.setTransform(-32, 16, -0.45, 0);
-    quests.triangulated.add('gate');
-    quests.triangulated.add('solar');
-    quests.cairnsFound.add('c1');
-    quests.cairnsFound.add('c2');
+    setShowcaseProgress(quests, 2, 2);
+    quests.routePin = { x: 118, z: -56, name: 'Oasis Bearing' };
     const ry = getTerrainHeight(0, 138);
     setCameraShowcase(camRig, [0, ry + 8, 140], [0, 14, 15], 58);
     setMapOpen(true);
   } else if (mode === 'landmark') {
-    // Full hero composition at the Mirage Astrolabe: full Cartographer + Skimmer + ALL 3 brass rings + skyward beams!
+    // Climax shot: Mirage Astrolabe Awakened (5/5 beacons, 4/6 Cairns) with grounded Skimmer & Cartographer
+    const { world } = ctxRef;
+    if (world.birds) for (const b of world.birds) b.group.visible = false;
     character.onFoot = true;
     character.root.visible = true;
-    character.setTransform(-5.8, -68, 0.22);
+    character.setTransform(-6.4, -67.5, 0.24);
     vehicle.occupied = false;
     vehicle.rider.visible = false;
-    vehicle.setTransform(11.8, -71, -0.82, 0);
-    quests.triangulated.add('gate');
-    quests.triangulated.add('solar');
-    quests.triangulated.add('oasis');
-    quests.triangulated.add('echo');
-    quests.triangulated.add('astrolabe');
-    quests.completedAll = true;
+    vehicle.setTransform(11.4, -74.0, -0.78, 0);
+    setShowcaseProgress(quests, 5, 4);
     quests.toast = {
       title: 'MIRAGE ASTROLABE AWAKENED · 5 / 5',
       subtitle: 'All Meridian Beacons Triangulated Across Duneway Basin',
       timer: 99,
     };
-    const cy = getTerrainHeight(-5.8, -68);
-    setCameraShowcase(camRig, [-2.2, cy + 6.4, -49.5], [0, 22.8, -112], 64);
+    const cy = getTerrainHeight(-6.4, -67.5);
+    setCameraShowcase(camRig, [-2.2, cy + 6.4, -36.0], [0, 27.6, -112], 62);
   }
 }
 
@@ -405,7 +522,7 @@ function syncHud(state) {
   document.getElementById('speed-val').textContent = `${spd} ${state.inVehicle ? 'kts' : 'm/s'}`;
   const barPct = state.inVehicle ? veh.boost : chr.stamina;
   document.getElementById('gauge-fill').style.width = `${Math.round(barPct)}%`;
-  document.getElementById('wind-tag').classList.toggle('hidden', !(state.inVehicle && veh.inWindCorridor));
+  document.getElementById('wind-tag').classList.toggle('hidden', !(state.inVehicle && veh.inTailwind));
 
   // Toast banner
   const toastEl = document.getElementById('discovery-toast');

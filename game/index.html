@@ -43,7 +43,7 @@
     <div id="telemetry-card" class="panel">
       <div class="tel-head">
         <span id="mode-label">CARTOGRAPHER</span>
-        <span id="wind-tag" class="wind-chip hidden">TAILWIND</span>
+        <span id="wind-tag" class="wind-chip hidden">TAILWIND +35%</span>
         <span id="speed-val">0 m/s</span>
       </div>
       <div class="gauge-track"><div id="gauge-fill"></div></div>
@@ -55,6 +55,7 @@
       <span><kbd>Space</kbd> Jump / Surge</span>
       <span><kbd>F</kbd> Beacon</span>
       <span><kbd>M</kbd> Atlas</span>
+      <span><kbd>T</kbd> Sky</span>
     </div>
 
     <div id="discovery-toast" class="hidden">
@@ -81,12 +82,15 @@
         <div class="atlas-section-label">EXPEDITION LANDMARKS</div>
         <div id="map-landmark-list"></div>
         <div class="atlas-stats">
+          <div class="atlas-wind-bonus">Wind Corridor Bonus: <strong>+35% Skimmer Speed</strong></div>
           <div id="map-cairn-stat">0 / 6 Wind Cairns Found</div>
           <div class="legend-row">
             <span><i class="lg-dot" style="background:#e8f4f7"></i>Salt Flats</span>
             <span><i class="lg-dot" style="background:#26bdb4"></i>Oasis</span>
             <span><i class="lg-dot" style="background:#c46a42"></i>Mesas</span>
             <span><i class="lg-dot" style="background:#f29f38"></i>Route</span>
+            <span><i class="lg-dot lg-diamond" style="background:#f0b848"></i>Cairn</span>
+            <span><i class="lg-dot" style="background:#ffe29a"></i>Wind Stream</span>
           </div>
         </div>
       </div>
